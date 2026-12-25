@@ -15,6 +15,7 @@ import {
 } from '../controllers-catalyst/trainRequest.controller';
 import { authenticate, staffOnly, adminOnly } from '../middleware/auth';
 import { validate } from '../middleware/validate';
+import { dobError } from '../utils/dob';
 
 const router = Router();
 
@@ -33,6 +34,11 @@ const createTrainRequestValidation = [
       if (!/^\d{10}$/.test(value)) throw new Error('Contact number must be 10 digits');
       return true;
     }),
+  body('passengers.*.dob').custom((value) => {
+    const message = dobError(value);
+    if (message) throw new Error(message);
+    return true;
+  }),
 ];
 
 const idParamValidation = [

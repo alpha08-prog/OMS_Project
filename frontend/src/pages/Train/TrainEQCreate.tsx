@@ -214,6 +214,12 @@ export default function TrainEQCreate() {
       return;
     }
 
+    if (!formData.primaryDob) {
+      setError("Date of birth is required");
+      setLoading(false);
+      return;
+    }
+
     const primaryAgeStr = formData.primaryAge.trim();
     if (primaryAgeStr) {
       const n = Number(primaryAgeStr);
@@ -300,7 +306,7 @@ export default function TrainEQCreate() {
             name: primaryName,
             gender: formData.primaryGender || undefined,
             age: primaryAgeStr ? Number(primaryAgeStr) : undefined,
-            dob: formData.primaryDob || undefined,
+            dob: formData.primaryDob,
             currentStatus: formData.primaryWaitlist.trim() || undefined,
           },
         ],
@@ -538,9 +544,12 @@ export default function TrainEQCreate() {
 
                         <div className="grid grid-cols-12 gap-3">
                           <div className="col-span-12 md:col-span-6">
-                            <Label>Date of Birth</Label>
+                            <Label>
+                              Date of Birth <span className="text-red-500">*</span>
+                            </Label>
                             <Input
                               type="date"
+                              min="1900-01-01"
                               max={today}
                               value={formData.primaryDob}
                               onChange={(e) =>

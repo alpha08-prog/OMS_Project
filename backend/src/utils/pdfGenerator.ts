@@ -349,6 +349,24 @@ function createFooter(doc: PDFKit.PDFDocument): void {
      );
 }
 
+// Designation and contact rows of the Train EQ letterhead, shared by the PDF
+// and the HTML preview. Split to fit the PDF's columns at its font size.
+export const EQ_DESIGNATION_LINES = [
+  'ADDITIONAL PRIVATE SECRETARY TO',
+  'MINISTER OF EDUCATION',
+  'MINISTER OF FOOD & PUBLIC DISTRIBUTION',
+  'AND CONSUMER AFFAIRS',
+  'MINISTER OF NEW & RENEWABLE ENERGY',
+  'GOVERNMENT OF INDIA, NEW DELHI',
+];
+export const EQ_CONTACT_ROWS = [
+  { label: 'OFF', lines: ['CHITAGUPPI HOSPITAL', 'COMPOUND, LAMINGTON', 'ROAD, HUBLI- 580 020.'] },
+  { label: 'TEL', lines: ['(0) 2251055   FAX : 2258955'] },
+  { label: 'E-MAIL', lines: ['patil.nimmav@gmail.com'] },
+  { label: 'DELHI OFF', lines: ['Room No. 179 "G" Wing,', '1st Floor, Krishi Bhawan,', 'New Delhi - 110 001'] },
+  { label: 'TEL', lines: ['23070637, 23070642'] },
+];
+
 // Generate Train EQ Letter using the Addl. PS / Chief Commercial Manager
 // pre-printed form layout. Staff-entered fields populate the blanks; Sex/Age
 // and W/L columns are filled from passengerDetails when present.
@@ -422,9 +440,9 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
     );
 
     // PDFKit's auto-pagination compares `doc.y` against
-    // (page.height - margins.bottom) in user-space units. The signature,
-    // footer line, and verification notice sit at virtual y ≈ 692..810,
-    // which is well past the A5 page height (595) — each call would
+    // (page.height - margins.bottom) in user-space units. The footer line
+    // and verification notice sit at virtual y ≈ 787..810, which is well
+    // past the A5 page height (595) — each call would
     // otherwise trigger a fresh blank page just to draw that one line.
     // Push the bottom margin below the actual page edge so the virtual
     // layout never trips overflow. Same trick for the top margin so the
@@ -446,43 +464,29 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
 
     // ── Three-column letterhead ───────────────────────────────────────────
     // Width budget across the 495pt content row:
-    //   Left officer block : 220pt   (50  → 270)
-    //   Emblem column      :  65pt   (275 → 340)
-    //   Right contact block: 200pt   (345 → 545)
-    // The right block needs ~160pt of value width so "CHITAGUPPI HOSPITAL
-    // COMPOUND," fits on one line — keeping it wider than that prevents
-    // PDFKit from line-wrapping which previously caused the rows to overlap.
-    const officerW = 236;
+    //   Left officer block : 241pt   (50  → 291)
+    //   Emblem column      :  40pt   (291 → 331)
+    //   Right contact block: 212pt   (333 → 545)
+    const officerW = 241;
+    const headerFontSize = 11;
+    const headerLineGap = 0.8;
 
     // Left: officer name + designation block.
-    // Description uses fontSize 8.25 so the longest designation line
-    // ("FOOD & PUBLIC DISTRIBUTION AND CONSUMER AFFAIRS", ~231pt at fontSize
-    // 8.25) fits inside the 236pt officer column without wrapping into the
-    // next row. lineBreak:false alone isn't reliable with `&`-containing
-    // strings in older PDFKit versions.
     doc.font('Helvetica-Bold')
       .fontSize(16)
       .fillColor(COLORS.navy)
       .text('MALLIKARJUNGOUDA PATIL', margin, headerTop, { width: officerW, lineBreak: false });
-    const descLines = [
-      'ADDITIONAL PRIVATE SECRETARY TO MINISTER OF',
-      'FOOD & PUBLIC DISTRIBUTION AND CONSUMER AFFAIRS',
-      'NEW & RENEWABLE ENERGY',
-      'GOVERNMENT OF INDIA, NEW DELHI',
-    ];
-    const descLineGap = 11;
-    doc.font('Helvetica').fontSize(8.25).fillColor(COLORS.black);
-    descLines.forEach((line, i) => {
-      doc.text(line, margin, headerTop + 22 + i * descLineGap, {
-        width: officerW,
-        lineBreak: false,
-      });
+    doc.font('Helvetica').fontSize(headerFontSize).fillColor(COLORS.black);
+    let leftY = headerTop + 22;
+    EQ_DESIGNATION_LINES.forEach((line) => {
+      doc.text(line, margin, leftY, { width: officerW, lineGap: headerLineGap });
+      leftY = doc.y;
     });
 
     // Center: national emblem (Ashoka pillar). Falls back to text label if
     // the asset can't be located on disk for any reason. Trimmed from 65pt
     // to make room for the larger officer/contact-block text on either side.
-    const centerX = margin + officerW + 5;     // 291
+    const centerX = margin + officerW;         // 291
     const centerW = 40;
     const emblem = getEmblemBuffer();
     if (emblem) {
@@ -497,177 +501,185 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
         .text('GOVT. OF INDIA', centerX, headerTop + 30, { width: centerW, align: 'center', lineBreak: false });
     }
 
-    // Right: contact info block. rightValueW = 545 - 386 = 159pt at A4.
-    const rightX = margin + officerW + 5 + centerW + 5;   // 336
-    const rightLabelW = 50;
-    const rightValueX = rightX + rightLabelW;             // 386
-    const rightValueW = pageWidth - margin - rightValueX; // 159
+    // Right: contact info block.
+    const rightX = centerX + centerW + 2;                 // 333
+    const rightLabelW = 63;
+    const rightValueX = rightX + rightLabelW;             // 396
+    const rightValueW = pageWidth - margin - rightValueX; // 149
     let rightY = headerTop;
-    const rowGap = 12; // a touch over fontSize 8.75's natural line height
-
-    const writeRow = (label: string, value: string) => {
-      doc.font('Helvetica').fontSize(8.75).fillColor(COLORS.black)
-        .text(label, rightX, rightY, { width: rightLabelW, lineBreak: false });
-      doc.text(': ' + value, rightValueX, rightY, { width: rightValueW, lineBreak: false });
-      rightY += rowGap;
-    };
-    const writeContinuation = (value: string) => {
-      doc.font('Helvetica').fontSize(8.75).fillColor(COLORS.black)
-        .text('  ' + value, rightValueX, rightY, { width: rightValueW, lineBreak: false });
-      rightY += rowGap;
-    };
-
-    writeRow('OFF', 'CHITAGUPPI HOSPITAL COMPOUND,');
-    writeContinuation('LAMINGTON ROAD, HUBLI- 580 020.');
-    writeRow('TEL', '(0) 2251055   FAX : 2258955');
-    writeRow('E-MAIL', 'patil.nimmav@gmail.com');
-    writeRow('DELHI OFF', 'Room No. 179 "G" Wing, 1st Floor');
-    writeContinuation('Krishi Bhawan, New Delhi - 110 001');
-    writeRow('TEL', '23070637, 23070642');
-
-    // Last description line ends at headerTop + 22 + 3*11 = headerTop + 55.
-    // Add ~30pt of breathing room before the body.
-    let y = Math.max(headerTop + 85, rightY + 10);
-
-    // ── Reference number + Date row ───────────────────────────────────────
-    // Print the last 4 digits of this EQ's document id right after "PS/".
-    const eqShort = (documentId || '').slice(-4).toUpperCase();
-    // Reference line: only the "PS/<id>" file number is bold (continued onto
-    // the same line); the rest of the line stays normal weight.
-    doc.font('Helvetica').fontSize(12).fillColor(COLORS.black)
-      .text('No. M(CA, F & PD And MNRE) Addl. ', margin, y, { continued: true, lineBreak: false })
-      .font('Helvetica-Bold').fontSize(14).text(`PS/${eqShort}`, { lineBreak: false });
-    doc.font('Helvetica').fontSize(12)
-      .text(`Date : ${data.date}`, pageWidth - margin - 180, y, { width: 180, align: 'left', lineBreak: false });
-    y += 24;
-
-    // ── Addressee ─────────────────────────────────────────────────────────
-    doc.font('Helvetica').fontSize(13).text('To,', margin, y, { lineBreak: false });
-    y += 14;
-    doc.text('Chief Commercial Manager,', margin, y, { lineBreak: false });
-    y += 14;
-    doc.text('South Western Railway, Hubli.', margin, y, { lineBreak: false });
-
-    y += 22;
-    doc.text('Sir,', margin, y, { lineBreak: false });
-    y += 16;
-
-    // ── Body with fill-ins ────────────────────────────────────────────────
-    // Bold fill-ins render larger than the surrounding text (14 vs 12) so the
-    // booking details stand out. Each line is given the full inner width so a
-    // bigger bold value can't wrap onto the next line (the usable default here
-    // is only ~320pt on A5 — that's what pushed the train number down before).
-    doc.font('Helvetica').fontSize(13);
-
-    // "Please arrange to release <berths> Berths from Emergency Quota"
-    doc.fontSize(13).text('Please arrange to release ', margin, y, { continued: true, width: innerWidth })
-      .font('Helvetica-Bold').fontSize(15).text(String(berthCount), { continued: true })
-      .font('Helvetica').fontSize(13).text(' Berths from Emergency Quota');
-    y = doc.y + 2;
-
-    // "for the following persons who are Travelling by Train No. <num>"
-    doc.fontSize(13).text('for the following persons who are Travelling by Train No. ', margin, y, { continued: true, width: innerWidth })
-      .font('Helvetica-Bold').fontSize(15).text(data.trainNumber || '_____');
-    y = doc.y + 4;
-
-    // "Train Name <name>"
-    doc.font('Helvetica').fontSize(13).text('Train Name ', margin, y, { continued: true, width: innerWidth })
-      .font('Helvetica-Bold').fontSize(15).text(data.trainName || '_____');
-    y = doc.y + 4;
-
-    // "From <from> To <to> in <class> on <date>"
-    doc.font('Helvetica').fontSize(13).text('From ', margin, y, { continued: true, width: innerWidth })
-      .font('Helvetica-Bold').fontSize(15).text(data.fromStation || '_____', { continued: true })
-      .font('Helvetica').fontSize(13).text(' To ', { continued: true })
-      .font('Helvetica-Bold').fontSize(15).text(data.toStation || '_____', { continued: true })
-      .font('Helvetica').fontSize(13).text(' in ', { continued: true })
-      .font('Helvetica-Bold').fontSize(15).text(data.journeyClass || '_____', { continued: true })
-      .font('Helvetica').fontSize(13).text(' class on ', { continued: true })
-      .font('Helvetica-Bold').fontSize(15).text(data.journeyDate || '_____');
-    y = doc.y + 14;
-
-    // ── Passenger Table ───────────────────────────────────────────────────
-    // "Sl No." column is 50pt (was 40) so the bold header fits on one line at
-    // the larger font; the Name column gives back the same 10pt, so every other
-    // column (Sex/Age, PNR, W/L) and the table edge stay in their exact spots.
-    const colW = [50, 190, 70, 130, 50];
-    const colX = [margin];
-    for (let i = 1; i < colW.length; i++) colX[i] = colX[i - 1] + colW[i - 1];
-    const tableEndX = colX[colW.length - 1] + colW[colW.length - 1];
-
-    const headers = ['Sl No.', 'Name', 'Sex/Age', 'PNR No.', 'W/L'];
-    doc.font('Helvetica-Bold').fontSize(14);
-    headers.forEach((h, i) => doc.text(h, colX[i] + 4, y, { width: colW[i] - 8, lineBreak: false }));
-    y += 14;
-    doc.moveTo(margin, y).lineTo(tableEndX, y).strokeColor(COLORS.gray).stroke();
-    y += 5;
-
-    doc.font('Helvetica').fontSize(12).fillColor(COLORS.black);
-    if (rows.length === 0) {
-      // No names at all — render at least one blank row so the grid isn't empty.
-      doc.font('Helvetica').text('1', colX[0] + 4, y, { width: colW[0] - 8, lineBreak: false });
-      // PNR in bold (per the EQ letter format) — larger than the regular cells.
-      doc.font('Helvetica-Bold').fontSize(14).text(data.pnrNumber, colX[3] + 4, y, { width: colW[3] - 8, lineBreak: false });
-      y += 16;
-    } else {
-      rows.forEach((p, i) => {
-        const nameWidth = colW[1] - 8;
-        // Measure the name's rendered height first: a long name wraps to two (or
-        // more) lines within the Name column, and everything that follows — the
-        // mobile line and the next row — must sit *below* the whole name so it
-        // never overlaps.
-        doc.font('Helvetica-Bold').fontSize(14);
-        const nameHeight = doc.heightOfString(p.name, { width: nameWidth });
-
-        doc.font('Helvetica').fontSize(12).fillColor(COLORS.black)
-          .text(String(i + 1), colX[0] + 4, y, { width: colW[0] - 8, lineBreak: false });
-        // Passenger name in bold — larger than the regular cells. Wraps within
-        // the Name column when long instead of running into the Sex/Age column.
-        doc.font('Helvetica-Bold').fontSize(14).fillColor(COLORS.black)
-          .text(p.name, colX[1] + 4, y, { width: nameWidth });
-        const sa = sexAgeCell(p);
-        if (sa) {
-          doc.font('Helvetica').fontSize(12).text(sa, colX[2] + 4, y, { width: colW[2] - 8, lineBreak: false });
-        }
-        // PNR (and the primary's mobile) show only on the first row — one PNR
-        // covers all passengers. PNR is printed in bold (larger).
-        if (i === 0) {
-          doc.font('Helvetica-Bold').fontSize(14).text(data.pnrNumber, colX[3] + 4, y, { width: colW[3] - 8, lineBreak: false });
-        }
-        if (p.waitlist && String(p.waitlist).trim()) {
-          doc.font('Helvetica').fontSize(12).text(String(p.waitlist).trim(), colX[4] + 4, y, { width: colW[4] - 8, lineBreak: false });
-        }
-        // Height consumed by this row: at least a standard row, but taller when
-        // the name wraps.
-        let rowContentHeight = Math.max(nameHeight, 16);
-        // Primary passenger's mobile number, printed just under his (possibly
-        // multi-line) name so a long name never overlaps it.
-        if (i === 0 && data.contactNumber && data.contactNumber.trim()) {
-          const mobileY = y + nameHeight + 1;
-          doc.font('Helvetica').fontSize(13).fillColor(COLORS.gray)
-            .text(`Mob: ${data.contactNumber.trim()}`, colX[1] + 4, mobileY, {
-              width: nameWidth,
-              lineBreak: false,
-            });
-          doc.fontSize(12).fillColor(COLORS.black);
-          rowContentHeight = nameHeight + 1 + 15; // name + gap + mobile line
-        }
-        y += rowContentHeight + 4; // small inter-row padding
+    doc.font('Helvetica').fontSize(headerFontSize).fillColor(COLORS.black);
+    EQ_CONTACT_ROWS.forEach(({ label, lines }) => {
+      doc.text(label, rightX, rightY, { width: rightLabelW, lineBreak: false });
+      lines.forEach((line, i) => {
+        doc.text((i === 0 ? ': ' : '  ') + line, rightValueX, rightY, { width: rightValueW, lineGap: headerLineGap });
+        rightY = doc.y;
       });
-    }
+    });
 
-    // Bottom border under table
-    doc.moveTo(margin, y).lineTo(tableEndX, y).strokeColor(COLORS.gray).stroke();
+    // Start the body below whichever header column is taller.
+    const bodyTop = Math.max(leftY, rightY) + 12;
+    const footerLineY = VIRTUAL_H - 55;
 
-    // ── Signature block (anchored above the bottom footer) ────────────────
-    const signatureY = VIRTUAL_H - 150;
-    doc.font('Helvetica').fontSize(13).fillColor(COLORS.black)
-      .text("Your's Faithfully,", pageWidth - margin - 220, signatureY, { width: 220, lineBreak: false });
-    doc.font('Helvetica-Bold').fontSize(15)
-      .text('MALLIKARJUNGOUDA PATIL', pageWidth - margin - 260, signatureY + 45, { width: 260, lineBreak: false });
+    // Draws everything between the letterhead and the footer. `gap` is extra
+    // space shared out between the sections. Returns the y the signer's name wants,
+    // before it is clamped to the footer.
+    const drawBody = (doc: PDFKit.PDFDocument, gap: number): number => {
+      let y = bodyTop + gap / 2;
+
+      // ── Reference number + Date row ───────────────────────────────────────
+      // Print the last 4 digits of this EQ's document id right after "PS/".
+      const eqShort = (documentId || '').slice(-4).toUpperCase();
+      // Reference line: only the "PS/<id>" file number is bold (continued onto
+      // the same line); the rest of the line stays normal weight.
+      doc.font('Helvetica').fontSize(12).fillColor(COLORS.black)
+        .text('No. M(CA, F & PD And MNRE) Addl. ', margin, y, { continued: true, lineBreak: false })
+        .font('Helvetica-Bold').fontSize(14).text(`PS/${eqShort}`, { lineBreak: false });
+      doc.font('Helvetica').fontSize(12)
+        .text(`Date : ${data.date}`, pageWidth - margin - 180, y, { width: 180, align: 'left', lineBreak: false });
+      y += 24 + gap * 0.75;
+
+      // ── Addressee ─────────────────────────────────────────────────────────
+      doc.font('Helvetica').fontSize(13).text('To,', margin, y, { lineBreak: false });
+      y += 14 + gap / 8;
+      doc.text('Chief Commercial Manager,', margin, y, { lineBreak: false });
+      y += 14 + gap / 8;
+      doc.text('South Western Railway, Hubli.', margin, y, { lineBreak: false });
+
+      y += 22 + gap * 0.75;
+      doc.text('Sir,', margin, y, { lineBreak: false });
+      y += 16 + gap / 2;
+
+      // ── Body with fill-ins ────────────────────────────────────────────────
+      // Bold fill-ins render larger than the surrounding text (14 vs 12) so the
+      // booking details stand out. Each line is given the full inner width so a
+      // bigger bold value can't wrap onto the next line (the usable default here
+      // is only ~320pt on A5 — that's what pushed the train number down before).
+      doc.font('Helvetica').fontSize(13);
+
+      // "Please arrange to release <berths> Berths from Emergency Quota"
+      doc.fontSize(13).text('Please arrange to release ', margin, y, { continued: true, width: innerWidth })
+        .font('Helvetica-Bold').fontSize(15).text(String(berthCount), { continued: true })
+        .font('Helvetica').fontSize(13).text(' Berths from Emergency Quota');
+      y = doc.y + 2 + gap / 2;
+
+      // "for the following persons who are Travelling by Train No. <num>"
+      doc.fontSize(13).text('for the following persons who are Travelling by Train No. ', margin, y, { continued: true, width: innerWidth })
+        .font('Helvetica-Bold').fontSize(15).text(data.trainNumber || '_____');
+      y = doc.y + 4 + gap / 2;
+
+      // "Train Name <name>"
+      doc.font('Helvetica').fontSize(13).text('Train Name ', margin, y, { continued: true, width: innerWidth })
+        .font('Helvetica-Bold').fontSize(15).text(data.trainName || '_____');
+      y = doc.y + 4 + gap / 2;
+
+      // "From <from> To <to> in <class> on <date>"
+      doc.font('Helvetica').fontSize(13).text('From ', margin, y, { continued: true, width: innerWidth })
+        .font('Helvetica-Bold').fontSize(15).text(data.fromStation || '_____', { continued: true })
+        .font('Helvetica').fontSize(13).text(' To ', { continued: true })
+        .font('Helvetica-Bold').fontSize(15).text(data.toStation || '_____', { continued: true })
+        .font('Helvetica').fontSize(13).text(' in ', { continued: true })
+        .font('Helvetica-Bold').fontSize(15).text(data.journeyClass || '_____', { continued: true })
+        .font('Helvetica').fontSize(13).text(' class on ', { continued: true })
+        .font('Helvetica-Bold').fontSize(15).text(data.journeyDate || '_____');
+      y = doc.y + 14 + gap * 0.75;
+
+      // ── Passenger Table ───────────────────────────────────────────────────
+      // "Sl No." column is 50pt (was 40) so the bold header fits on one line at
+      // the larger font; the Name column gives back the same 10pt, so every other
+      // column (Sex/Age, PNR, W/L) and the table edge stay in their exact spots.
+      const colW = [50, 190, 70, 130, 50];
+      const colX = [margin];
+      for (let i = 1; i < colW.length; i++) colX[i] = colX[i - 1] + colW[i - 1];
+      const tableEndX = colX[colW.length - 1] + colW[colW.length - 1];
+
+      const headers = ['Sl No.', 'Name', 'Sex/Age', 'PNR No.', 'W/L'];
+      doc.font('Helvetica-Bold').fontSize(14);
+      headers.forEach((h, i) => doc.text(h, colX[i] + 4, y, { width: colW[i] - 8, lineBreak: false }));
+      y += 14;
+      doc.moveTo(margin, y).lineTo(tableEndX, y).strokeColor(COLORS.gray).stroke();
+      y += 5 + gap / 4;
+
+      doc.font('Helvetica').fontSize(12).fillColor(COLORS.black);
+      if (rows.length === 0) {
+        // No names at all — render at least one blank row so the grid isn't empty.
+        doc.font('Helvetica').text('1', colX[0] + 4, y, { width: colW[0] - 8, lineBreak: false });
+        // PNR in bold (per the EQ letter format) — larger than the regular cells.
+        doc.font('Helvetica-Bold').fontSize(14).text(data.pnrNumber, colX[3] + 4, y, { width: colW[3] - 8, lineBreak: false });
+        y += 16;
+      } else {
+        rows.forEach((p, i) => {
+          const nameWidth = colW[1] - 8;
+          // Measure the name's rendered height first: a long name wraps to two (or
+          // more) lines within the Name column, and everything that follows — the
+          // mobile line and the next row — must sit *below* the whole name so it
+          // never overlaps.
+          doc.font('Helvetica-Bold').fontSize(14);
+          const nameHeight = doc.heightOfString(p.name, { width: nameWidth });
+
+          doc.font('Helvetica').fontSize(12).fillColor(COLORS.black)
+            .text(String(i + 1), colX[0] + 4, y, { width: colW[0] - 8, lineBreak: false });
+          // Passenger name in bold — larger than the regular cells. Wraps within
+          // the Name column when long instead of running into the Sex/Age column.
+          doc.font('Helvetica-Bold').fontSize(14).fillColor(COLORS.black)
+            .text(p.name, colX[1] + 4, y, { width: nameWidth });
+          const sa = sexAgeCell(p);
+          if (sa) {
+            doc.font('Helvetica').fontSize(12).text(sa, colX[2] + 4, y, { width: colW[2] - 8, lineBreak: false });
+          }
+          // PNR (and the primary's mobile) show only on the first row — one PNR
+          // covers all passengers. PNR is printed in bold (larger).
+          if (i === 0) {
+            doc.font('Helvetica-Bold').fontSize(14).text(data.pnrNumber, colX[3] + 4, y, { width: colW[3] - 8, lineBreak: false });
+          }
+          if (p.waitlist && String(p.waitlist).trim()) {
+            doc.font('Helvetica').fontSize(12).text(String(p.waitlist).trim(), colX[4] + 4, y, { width: colW[4] - 8, lineBreak: false });
+          }
+          // Height consumed by this row: at least a standard row, but taller when
+          // the name wraps.
+          let rowContentHeight = Math.max(nameHeight, 16);
+          // Primary passenger's mobile number, printed just under his (possibly
+          // multi-line) name so a long name never overlaps it.
+          if (i === 0 && data.contactNumber && data.contactNumber.trim()) {
+            const mobileY = y + nameHeight + 1;
+            doc.font('Helvetica').fontSize(13).fillColor(COLORS.gray)
+              .text(`Mob: ${data.contactNumber.trim()}`, colX[1] + 4, mobileY, {
+                width: nameWidth,
+                lineBreak: false,
+              });
+            doc.fontSize(12).fillColor(COLORS.black);
+            rowContentHeight = nameHeight + 1 + 15; // name + gap + mobile line
+          }
+          y += rowContentHeight + 4 + gap / 4; // inter-row padding
+        });
+      }
+
+      // Bottom border under table
+      doc.moveTo(margin, y).lineTo(tableEndX, y).strokeColor(COLORS.gray).stroke();
+
+      // ── Signature block ───────────────────────────────────────────────────
+      // Follows the table, leaving 45pt above the name for the ink signature.
+      // On a long passenger list that space shrinks first, which fits up to 6
+      // passengers (the form's maximum) even when every name wraps.
+      const wantedNameY = y + 95 + gap / 2;
+      const signerNameY = Math.min(wantedNameY, footerLineY - 24);
+      const signatureY = Math.max(signerNameY - 45, y + 8);
+      doc.font('Helvetica').fontSize(13).fillColor(COLORS.black)
+        .text("Your's Faithfully,", pageWidth - margin - 220, signatureY, { width: 220, lineBreak: false });
+      doc.font('Helvetica-Bold').fontSize(15)
+        .text('MALLIKARJUNGOUDA PATIL', pageWidth - margin - 260, signerNameY, { width: 260, lineBreak: false });
+      return wantedNameY;
+    };
+
+    // A5 has a fixed height, so a short passenger list would leave the bottom
+    // of the page blank. Measure the body on a scratch page, then share the
+    // spare height out between the sections.
+    const scratch = new PDFDocument({ size: [VIRTUAL_W, VIRTUAL_H * 4], margin: 0 });
+    const naturalY = drawBody(scratch, 0);
+    const growthPerGap = drawBody(scratch, 1) - naturalY;
+    const spare = footerLineY - 50 - naturalY;
+    drawBody(doc, Math.max(0, spare / growthPerGap));
 
     // ── Bottom footer ─────────────────────────────────────────────────────
-    const footerLineY = VIRTUAL_H - 55;
     doc.moveTo(margin, footerLineY).lineTo(pageWidth - margin, footerLineY).strokeColor(COLORS.black).stroke();
     doc.font('Helvetica').fontSize(9).fillColor(COLORS.black)
       .text(
