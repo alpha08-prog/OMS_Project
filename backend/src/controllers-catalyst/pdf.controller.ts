@@ -28,6 +28,8 @@ import {
 } from '../utils/response';
 import {
   generateTrainEQLetter,
+  EQ_DESIGNATION_LINES,
+  EQ_CONTACT_ROWS,
   generateGrievanceLetter,
   generateTempleVisitLetter,
   generateTourProgramPDF,
@@ -344,6 +346,12 @@ export async function previewTrainEQ(
             )
             .join('');
 
+    const designationHtml = EQ_DESIGNATION_LINES.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+    const contactHtml = EQ_CONTACT_ROWS.map(
+      ({ label, lines }) =>
+        `<div class="row"><span class="l">${label}</span><span class="v">: ${lines.map(escapeHtml).join('\n  ')}</span></div>`
+    ).join('');
+
     const html = `
 <!DOCTYPE html>
 <html>
@@ -352,13 +360,13 @@ export async function previewTrainEQ(
     body { font-family: Georgia, serif; max-width: 820px; margin: 30px auto; padding: 20px; color: #000; }
     .letterhead { display: grid; grid-template-columns: 1fr 90px 1fr; gap: 12px; align-items: flex-start; margin-bottom: 18px; }
     .lh-left h1 { color: #000080; margin: 0 0 4px 0; font-size: 15px; letter-spacing: 0.5px; }
-    .lh-left p { margin: 1px 0; font-size: 9px; line-height: 1.3; }
+    .lh-left p { margin: 1px 0; font-size: 11px; line-height: 1.3; }
     .lh-center { text-align: center; color: #555; font-size: 9px; padding-top: 12px; }
     .lh-center .label { font-weight: bold; font-size: 10px; color: #000; }
-    .lh-right { font-size: 9px; line-height: 1.45; }
+    .lh-right { font-size: 11px; line-height: 1.45; }
     .lh-right .row { display: grid; grid-template-columns: 75px 1fr; }
     .lh-right .row .l { font-weight: normal; }
-    .lh-right .row .v { white-space: pre-line; }
+    .lh-right .row .v { white-space: pre-wrap; }
     .meta { display: flex; justify-content: space-between; margin: 16px 0 18px 0; font-size: 11px; }
     .to { margin: 8px 0 16px 0; font-size: 12px; line-height: 1.6; }
     .body { font-size: 12px; line-height: 1.9; }
@@ -376,23 +384,14 @@ export async function previewTrainEQ(
   <div class="letterhead">
     <div class="lh-left">
       <h1>MALLIKARJUNGOUDA PATIL</h1>
-      <p>ADDITIONAL PRIVATE SECRETARY TO MINISTER OF</p>
-      <p>FOOD &amp; PUBLIC DISTRIBUTION AND CONSUMER AFFAIRS</p>
-      <p>NEW &amp; RENEWABLE ENERGY</p>
-      <p>GOVERNMENT OF INDIA, NEW DELHI</p>
+      ${designationHtml}
     </div>
     <div class="lh-center">
       <div class="label">GOVT.<br>OF INDIA</div>
       <div style="margin-top:6px;">सत्यमेव जयते</div>
     </div>
     <div class="lh-right">
-      <div class="row"><span class="l">OFF</span><span class="v">: CHITAGUPPI HOSPITAL COMPOUND,
-  LAMINGTON ROAD, HUBLI- 580 020.</span></div>
-      <div class="row"><span class="l">TEL</span><span class="v">: (0) 2251055   FAX : 2258955</span></div>
-      <div class="row"><span class="l">E-MAIL</span><span class="v">: patil.nimmav@gmail.com</span></div>
-      <div class="row"><span class="l">DELHI OFF</span><span class="v">: Room No. 179 "G" Wing, 1st Floor
-  Krishi Bhawan, New Delhi - 110 001</span></div>
-      <div class="row"><span class="l">TEL</span><span class="v">: 23070637, 23070642</span></div>
+      ${contactHtml}
     </div>
   </div>
 
