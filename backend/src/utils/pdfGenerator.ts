@@ -57,6 +57,8 @@ export interface TrainEQPassenger {
   name: string;
   gender?: string;
   age?: number | string;
+  /** Date of birth, already formatted for print (DD/MM/YYYY). */
+  dob?: string;
   waitlist?: string;
 }
 
@@ -637,17 +639,19 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
           // Height consumed by this row: at least a standard row, but taller when
           // the name wraps.
           let rowContentHeight = Math.max(nameHeight, 16);
-          // Primary passenger's mobile number, printed just under his (possibly
-          // multi-line) name so a long name never overlaps it.
-          if (i === 0 && data.contactNumber && data.contactNumber.trim()) {
-            const mobileY = y + nameHeight + 1;
-            doc.font('Helvetica').fontSize(13).fillColor(COLORS.gray)
-              .text(`Mob: ${data.contactNumber.trim()}`, colX[1] + 4, mobileY, {
-                width: nameWidth,
-                lineBreak: false,
-              });
+          // The primary passenger's mobile number and each passenger's DOB,
+          // printed just under the (possibly multi-line) name so a long name
+          // never overlaps them.
+          const details: string[] = [];
+          if (i === 0 && data.contactNumber?.trim()) details.push(`Mob: ${data.contactNumber.trim()}`);
+          if (p.dob) details.push(`DOB: ${p.dob}`);
+          if (details.length > 0) {
+            doc.font('Helvetica').fontSize(13).fillColor(COLORS.gray);
+            details.forEach((line, n) => {
+              doc.text(line, colX[1] + 4, y + nameHeight + 1 + n * 15, { width: nameWidth, lineBreak: false });
+            });
             doc.fontSize(12).fillColor(COLORS.black);
-            rowContentHeight = nameHeight + 1 + 15; // name + gap + mobile line
+            rowContentHeight = nameHeight + 1 + details.length * 15;
           }
           y += rowContentHeight + 4 + gap / 4; // inter-row padding
         });
@@ -677,7 +681,8 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
     const naturalY = drawBody(scratch, 0);
     const growthPerGap = drawBody(scratch, 1) - naturalY;
     const spare = footerLineY - 50 - naturalY;
-    drawBody(doc, Math.max(0, spare / growthPerGap));
+    // A long list gives a negative gap; -8 is as tight as the lines can go.
+    drawBody(doc, Math.max(-8, spare / growthPerGap));
 
     // ── Bottom footer ─────────────────────────────────────────────────────
     doc.moveTo(margin, footerLineY).lineTo(pageWidth - margin, footerLineY).strokeColor(COLORS.black).stroke();

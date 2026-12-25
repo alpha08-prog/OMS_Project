@@ -73,6 +73,9 @@ async function loadTrainPassengers(trainRequestId: string): Promise<TrainEQPasse
       name: String(p.passengerName || '').trim(),
       gender: p.gender ? String(p.gender) : undefined,
       age: p.age !== null && p.age !== undefined ? Number(p.age) : undefined,
+      // "YYYY-MM-DD" → "DD/MM/YYYY". Plain string work, so no timezone can
+      // shift the day. Absent on older and mobile-app requests.
+      dob: p.dob ? String(p.dob).slice(0, 10).split('-').reverse().join('/') : undefined,
       // We store the W/L value in `currentStatus` since the schema has no
       // dedicated waitlist column — see TrainPassenger writes in the
       // train-request controller.
@@ -337,6 +340,10 @@ export async function previewTrainEQ(
                 <td><strong>${p.name}</strong>${
                   i === 0 && contactNumber
                     ? `<br><span style="font-size:10px;color:#666;font-weight:normal;">Mob: ${contactNumber}</span>`
+                    : ''
+                }${
+                  p.dob
+                    ? `<br><span style="font-size:10px;color:#666;font-weight:normal;">DOB: ${escapeHtml(p.dob)}</span>`
                     : ''
                 }</td>
                 <td>${sexAgeOf(p)}</td>
