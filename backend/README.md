@@ -61,6 +61,55 @@ npm start
 
 Server runs at: `http://localhost:9000`
 
+## Catalyst File Store / Cron retirement checks
+
+The attachment controller already stores files in **Stratus** through
+`src/lib/stratus.ts`, with object keys in the `Attachment` Data Store table.
+The application source and deployment configuration have no legacy File Store
+or Catalyst Cron calls. Console-created resources still require a separate audit.
+
+Run the read-only inventory from `backend/` using the existing OAuth credentials:
+
+```bash
+node scripts/audit-catalyst-eol.js Development
+# Run separately when checking the Production environment:
+node scripts/audit-catalyst-eol.js Production
+```
+
+The script verifies the project against `.catalystrc`, lists legacy File Store
+folders, legacy Cron jobs, Stratus buckets, and Job Scheduling crons. It never
+migrates or deletes resources. Exit codes: `0` = no legacy resources found,
+`1` = incomplete inventory, `2` = legacy resources need review. Permission errors
+are reported as `UNKNOWN`, never as an empty inventory.
+
+Storage verification (creates and removes one generated `debug/selftest` object):
+
+```bash
+npm run build
+node scripts/selftest-upload.js
+```
+
+Checks on **November 27, 2026**, for the configured **Development** environment:
+
+- The deployed AppSail `/api/health` endpoint returned HTTP 200.
+- Stratus bucket `oms-attachments` exists; upload, exact download-byte comparison,
+  and test-object cleanup passed. This test uses local OAuth, not the deployed
+  AppSail request-context SDK path.
+- The backend TypeScript build passed.
+- File Store, legacy Cron, and Job Scheduling inventory returned
+  `401 OAUTH_SCOPE_MISMATCH`. These resources remain **unverified**. The Catalyst
+  connector also reported disconnected; its reconnect flow returned an OAuth
+  metadata URL error. No cloud migration or deployment was performed.
+
+Before the **November 30, 2026** deadline in the service reminder, finish the
+inventory with an authorized Catalyst connection or console access. If folders
+exist, use File Store's **Migrate Now** flow to a private Stratus bucket, verify
+file counts/content, reapply permissions, and map any old file references to the
+resulting object keys. If legacy Cron jobs exist, recreate their schedules,
+timezones, targets, parameters, and retry behavior in **Job Scheduling**, verify
+execution, then disable the old schedules to prevent duplicate runs. Check
+Production separately; Development results do not establish its migration status.
+
 ## 📚 API Endpoints
 
 ### Authentication (`/api/auth`)

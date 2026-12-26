@@ -557,22 +557,23 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
       // bigger bold value can't wrap onto the next line (the usable default here
       // is only ~320pt on A5 — that's what pushed the train number down before).
       doc.font('Helvetica').fontSize(13);
+      const requestGapReduction = Math.min(10, Math.max(0, gap / 2));
 
       // "Please arrange to release <berths> Berths from Emergency Quota"
       doc.fontSize(13).text('Please arrange to release ', margin, y, { continued: true, width: innerWidth })
         .font('Helvetica-Bold').fontSize(15).text(String(berthCount), { continued: true })
         .font('Helvetica').fontSize(13).text(' Berths from Emergency Quota');
-      y = doc.y + 2 + gap / 2;
+      y = doc.y + 2 + gap / 2 - requestGapReduction;
 
       // "for the following persons who are Travelling by Train No. <num>"
       doc.fontSize(13).text('for the following persons who are Travelling by Train No. ', margin, y, { continued: true, width: innerWidth })
         .font('Helvetica-Bold').fontSize(15).text(data.trainNumber || '_____');
-      y = doc.y + 4 + gap / 2;
+      y = doc.y + 4 + gap / 2 - requestGapReduction;
 
       // "Train Name <name>"
       doc.font('Helvetica').fontSize(13).text('Train Name ', margin, y, { continued: true, width: innerWidth })
         .font('Helvetica-Bold').fontSize(15).text(data.trainName || '_____');
-      y = doc.y + 4 + gap / 2;
+      y = doc.y + 4 + gap / 2 - requestGapReduction;
 
       // "From <from> To <to> in <class> on <date>"
       doc.font('Helvetica').fontSize(13).text('From ', margin, y, { continued: true, width: innerWidth })
@@ -583,7 +584,8 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
         .font('Helvetica-Bold').fontSize(15).text(data.journeyClass || '_____', { continued: true })
         .font('Helvetica').fontSize(13).text(' class on ', { continued: true })
         .font('Helvetica-Bold').fontSize(15).text(data.journeyDate || '_____');
-      y = doc.y + 14 + gap * 0.75;
+      // Keep the table at its original position after tightening the request.
+      y = doc.y + 14 + gap * 0.75 + 3 * requestGapReduction;
 
       // ── Passenger Table ───────────────────────────────────────────────────
       // "Sl No." column is 50pt (was 40) so the bold header fits on one line at

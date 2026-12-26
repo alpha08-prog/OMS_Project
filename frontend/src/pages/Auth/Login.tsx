@@ -140,7 +140,7 @@ export default function Login() {
           <GovernmentHeroSection
             imageUrl={portrait}
             name="Shri Pralhad Joshi"
-            currentRole=" Union Minister of Consumer Affairs, Food and Public Distribution, New and Renewable Energy, Government of India"
+            currentRole="Union Minister of Education, Consumer Affairs, Food and Public Distribution, and New and Renewable Energy, Government of India"
             pastRoles={[
               'Former Minister of Coal and Mines',
             ]}
