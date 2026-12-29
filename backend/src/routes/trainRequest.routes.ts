@@ -34,9 +34,27 @@ const createTrainRequestValidation = [
       if (!/^\d{10}$/.test(value)) throw new Error('Contact number must be 10 digits');
       return true;
     }),
-  body('passengers.*.dob').custom((value) => {
-    const message = dobError(value);
+  body('passengers.*').custom((passenger) => {
+    const dob = passenger?.dob;
+    const missingDob = dob === undefined || dob === null || dob === '';
+    // Legacy mobile submissions omit the birthday details entirely.
+    if (missingDob && passenger?.constituency === undefined && passenger?.wardVillage === undefined) {
+      return true;
+    }
+    if (missingDob) throw new Error('Date of birth is required');
+    const message = dobError(dob);
     if (message) throw new Error(message);
+    const name = passenger.name ?? passenger.passengerName;
+    if (typeof name !== 'string' || !name.trim()) throw new Error('Passenger name is required');
+    if (typeof passenger.constituency !== 'string' || !passenger.constituency.trim()) {
+      throw new Error('Constituency is required');
+    }
+    if (typeof passenger.wardVillage !== 'string' || !passenger.wardVillage.trim()) {
+      throw new Error('Village is required');
+    }
+    if (passenger.constituency.trim().length > 255 || passenger.wardVillage.trim().length > 255) {
+      throw new Error('Constituency and village must be at most 255 characters each');
+    }
     return true;
   }),
 ];
