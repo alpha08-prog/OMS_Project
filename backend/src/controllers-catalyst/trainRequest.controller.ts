@@ -52,6 +52,7 @@ import { cacheSWR } from '../lib/cache';
 import { useZCQL } from '../config/feature-flags';
 import { getCachedTableList, getUserIdAliases } from '../lib/catalyst-user-lookup';
 import { autoCreateSelfTask } from './task.controller';
+import { invalidateBirthdaySources } from './birthday.controller';
 import {
   sendSuccess,
   sendError,
@@ -176,6 +177,8 @@ function shapePassenger(row: CatalystRow) {
     age: parseInt0(row.age),
     gender: row.gender,
     dob: row.dob ?? null,
+    constituency: row.constituency ?? null,
+    wardVillage: row.wardVillage ?? null,
     berthPreference: row.berthPreference ?? null,
     seatNumber: row.seatNumber ?? null,
     coachNumber: row.coachNumber ?? null,
@@ -313,17 +316,14 @@ function validatePassengers(passengers: any[] | undefined): void {
 }
 
 /**
- * Write passengers tied to a parent ROWID. Best-effort: if the
- * TrainPassenger table is missing or a single insert fails, we log and skip
- * that row rather than aborting the whole request — the parent train request
- * has already been created and is valid on its own. Per-row Sex/Age/W/L
- * data can be re-entered once the table/schema is in place.
+ * Write passengers tied to a parent ROWID. New requests with birthday
+ * details must save those details before creation can succeed.
  */
 async function writePassengers(
   trainRequestId: string,
-  passengers: any[] | undefined
+  passengers: any[],
+  requireBirthdayWrite = false
 ): Promise<void> {
-  if (!Array.isArray(passengers) || passengers.length === 0) return;
   for (const p of passengers) {
     if (!p) continue;
     const name = (p.name ?? p.passengerName ?? '').toString().trim();
@@ -337,6 +337,8 @@ async function writePassengers(
         gender: gender || 'OTHER',
         // DOB of the (primary) passenger — feeds the shared birthday module.
         dob: p.dob ? toCatalystDate(p.dob) : null,
+        ...(typeof p.constituency === 'string' && { constituency: p.constituency.trim() }),
+        ...(typeof p.wardVillage === 'string' && { wardVillage: p.wardVillage.trim() }),
         berthPreference: p.berthPreference ?? null,
         seatNumber: p.seatNumber ?? null,
         coachNumber: p.coachNumber ?? null,
@@ -344,6 +346,7 @@ async function writePassengers(
         currentStatus: p.currentStatus ?? null,
       });
     } catch (err) {
+      if (requireBirthdayWrite && p.dob) throw err;
       console.warn(
         `[trainRequest] Failed to persist TrainPassenger row "${name}" for trainRequest ${trainRequestId}:`,
         err instanceof Error ? err.message : err
@@ -561,6 +564,22 @@ export async function createTrainRequest(
       }
     }
 
+    if (Array.isArray(passengers) && passengers.length > 0) {
+      const trainRequestId = String(row.ROWID);
+      try {
+        await writePassengers(trainRequestId, passengers, true);
+      } catch (error) {
+        await deletePassengersFor(trainRequestId);
+        await deleteRow(TRAIN_TABLE, trainRequestId).catch((rollbackError) => {
+          console.error(`[trainRequest] Failed to roll back train request ${trainRequestId}`, rollbackError);
+        });
+        sendServerError(res, 'Failed to save passenger birthday details', error);
+        return;
+      } finally {
+        invalidateBirthdaySources();
+      }
+    }
+
     // Assign a short sequential reference number (TREQ-YYYY-NNNN). Best-effort,
     // post-insert update so creation still succeeds if the `trainRequestNumber`
     // column isn't in Catalyst yet — the reference then falls back to the ROWID
@@ -572,13 +591,6 @@ export async function createTrainRequest(
       row.trainRequestNumber = trainRequestNumber;
     } catch (err) {
       console.warn('[trainRequest] Could not assign trainRequestNumber (column missing?)', err);
-    }
-
-    // Best-effort passenger persistence. Schema/table issues are logged
-    // inside writePassengers and don't fail the request; the train request
-    // itself was already created above.
-    if (Array.isArray(passengers) && passengers.length > 0) {
-      await writePassengers(String(row.ROWID), passengers);
     }
 
     // Auto self-assign: the train EQ request becomes a task owned by its
@@ -1027,6 +1039,7 @@ export async function updateTrainRequest(
       }
       await deletePassengersFor(id);
       await writePassengers(id, body.passengers);
+      invalidateBirthdaySources();
     }
 
     const [shaped] = await hydrate([updated], { passengers: true });
@@ -1157,6 +1170,7 @@ export async function deleteTrainRequest(
     const { id } = req.params;
     await deletePassengersFor(id);
     await deleteRow(TRAIN_TABLE, id);
+    invalidateBirthdaySources();
     sendSuccess(res, null, 'Train request deleted successfully');
   } catch (error) {
     sendServerError(res, 'Failed to delete train request', error);

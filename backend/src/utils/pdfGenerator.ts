@@ -58,7 +58,6 @@ export interface TrainEQPassenger {
   gender?: string;
   age?: number | string;
   /** Date of birth, already formatted for print (DD/MM/YYYY). */
-  dob?: string;
   waitlist?: string;
 }
 
@@ -355,10 +354,10 @@ function createFooter(doc: PDFKit.PDFDocument): void {
 // and the HTML preview. Split to fit the PDF's columns at its font size.
 export const EQ_DESIGNATION_LINES = [
   'ADDITIONAL PRIVATE SECRETARY TO',
-  'MINISTER OF EDUCATION',
-  'MINISTER OF FOOD & PUBLIC DISTRIBUTION',
-  'AND CONSUMER AFFAIRS',
-  'MINISTER OF NEW & RENEWABLE ENERGY',
+  'MINISTER OF EDUCATION,',
+  'FOOD & PUBLIC DISTRIBUTION,',
+  'CONSUMER AFFAIRS,',
+  'NEW & RENEWABLE ENERGY',
   'GOVERNMENT OF INDIA, NEW DELHI',
 ];
 export const EQ_CONTACT_ROWS = [
@@ -538,7 +537,9 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
         .font('Helvetica-Bold').fontSize(14).text(`PS/${eqShort}`, { lineBreak: false });
       doc.font('Helvetica').fontSize(12)
         .text(`Date : ${data.date}`, pageWidth - margin - 180, y, { width: 180, align: 'left', lineBreak: false });
-      y += 24 + gap * 0.75;
+      const addresseeGap = 24 + gap * 0.75;
+      const compactAddresseeGap = Math.max(18, addresseeGap - 9);
+      y += compactAddresseeGap;
 
       // ── Addressee ─────────────────────────────────────────────────────────
       doc.font('Helvetica').fontSize(13).text('To,', margin, y, { lineBreak: false });
@@ -547,9 +548,13 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
       y += 14 + gap / 8;
       doc.text('South Western Railway, Hubli.', margin, y, { lineBreak: false });
 
-      y += 22 + gap * 0.75;
+      const beforeSalutationGap = 22 + gap * 0.75;
+      const compactBeforeSalutationGap = Math.max(16, beforeSalutationGap - 9);
+      y += compactBeforeSalutationGap;
       doc.text('Sir,', margin, y, { lineBreak: false });
-      y += 16 + gap / 2;
+      const salutationGap = 16 + gap / 2;
+      const compactSalutationGap = Math.min(salutationGap, 22);
+      y += compactSalutationGap;
 
       // ── Body with fill-ins ────────────────────────────────────────────────
       // Bold fill-ins render larger than the surrounding text (14 vs 12) so the
@@ -584,8 +589,9 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
         .font('Helvetica-Bold').fontSize(15).text(data.journeyClass || '_____', { continued: true })
         .font('Helvetica').fontSize(13).text(' class on ', { continued: true })
         .font('Helvetica-Bold').fontSize(15).text(data.journeyDate || '_____');
-      // Keep the table at its original position after tightening the request.
-      y = doc.y + 14 + gap * 0.75 + 3 * requestGapReduction;
+      const tableGap = 14 + gap * 0.75 + 3 * requestGapReduction;
+      const compactTableGap = Math.min(tableGap, 26);
+      y = doc.y + compactTableGap;
 
       // ── Passenger Table ───────────────────────────────────────────────────
       // "Sl No." column is 50pt (was 40) so the bold header fits on one line at
@@ -641,19 +647,12 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
           // Height consumed by this row: at least a standard row, but taller when
           // the name wraps.
           let rowContentHeight = Math.max(nameHeight, 16);
-          // The primary passenger's mobile number and each passenger's DOB,
-          // printed just under the (possibly multi-line) name so a long name
-          // never overlaps them.
-          const details: string[] = [];
-          if (i === 0 && data.contactNumber?.trim()) details.push(`Mob: ${data.contactNumber.trim()}`);
-          if (p.dob) details.push(`DOB: ${p.dob}`);
-          if (details.length > 0) {
+          // Print the primary passenger's mobile number below the wrapped name.
+          if (i === 0 && data.contactNumber?.trim()) {
             doc.font('Helvetica').fontSize(13).fillColor(COLORS.gray);
-            details.forEach((line, n) => {
-              doc.text(line, colX[1] + 4, y + nameHeight + 1 + n * 15, { width: nameWidth, lineBreak: false });
-            });
+            doc.text(`Mob: ${data.contactNumber.trim()}`, colX[1] + 4, y + nameHeight + 1, { width: nameWidth, lineBreak: false });
             doc.fontSize(12).fillColor(COLORS.black);
-            rowContentHeight = nameHeight + 1 + details.length * 15;
+            rowContentHeight = nameHeight + 16;
           }
           y += rowContentHeight + 4 + gap / 4; // inter-row padding
         });
@@ -666,7 +665,12 @@ export function generateTrainEQLetter(data: TrainEQLetter, res: Response): void 
       // Follows the table, leaving 45pt above the name for the ink signature.
       // On a long passenger list that space shrinks first, which fits up to 6
       // passengers (the form's maximum) even when every name wraps.
-      const wantedNameY = y + 95 + gap / 2;
+      // Keep the signature anchored by moving the recovered space below the table.
+      const recoveredSpace = (addresseeGap - compactAddresseeGap)
+        + (beforeSalutationGap - compactBeforeSalutationGap)
+        + (salutationGap - compactSalutationGap)
+        + (tableGap - compactTableGap);
+      const wantedNameY = y + 95 + gap / 2 + recoveredSpace;
       const signerNameY = Math.min(wantedNameY, footerLineY - 24);
       const signatureY = Math.max(signerNameY - 45, y + 8);
       doc.font('Helvetica').fontSize(13).fillColor(COLORS.black)

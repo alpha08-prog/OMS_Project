@@ -359,7 +359,7 @@ export default function Birthdays() {
                       value={searchQuery}
                       onChange={setSearchQuery}
                       onSubmit={handleSearch}
-                      placeholder="Search by name or phone..."
+                      placeholder="Search by name, phone, constituency, or village"
                       className="flex-1"
                     />
                     <Button variant="outline" onClick={handleSearch} className="h-10 flex-shrink-0">

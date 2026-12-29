@@ -62,7 +62,7 @@ function sourcesCacheKey(): string {
 }
 
 /** Retire the current snapshot so the next read rebuilds it. */
-function invalidateBirthdaySources(): void {
+export function invalidateBirthdaySources(): void {
   sourcesGeneration += 1;
   // Prefix sweep — drops the generation just retired along with any older one
   // an in-flight refresh may since have re-created.
@@ -243,8 +243,8 @@ async function buildBirthdaySources(): Promise<{
       relation: 'Other',
       notes: null,
       designation: null,
-      constituency: null,
-      wardVillage: null,
+      constituency: r.constituency ?? null,
+      wardVillage: r.wardVillage ?? null,
       CREATEDTIME: r.CREATEDTIME,
       MODIFIEDTIME: r.MODIFIEDTIME,
       createdById: null,
@@ -463,11 +463,13 @@ export async function getBirthdays(
     }
 
     if (search) {
-      const q = String(search).toLowerCase();
+      const q = String(search).trim().toLowerCase();
       rows = rows.filter(
         (r) =>
           (r.name || '').toLowerCase().includes(q) ||
-          (r.phone || '').includes(q)
+          (r.phone || '').includes(q) ||
+          String(r.constituency ?? '').toLowerCase().includes(q) ||
+          String(r.wardVillage ?? '').toLowerCase().includes(q)
       );
     }
     if (relation) {

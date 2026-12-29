@@ -235,6 +235,8 @@ export type TrainPassengerInput = {
   /** Date of birth (YYYY-MM-DD). Captured for the primary passenger and fed
    *  into the shared birthday module. */
   dob?: string
+  constituency?: string
+  wardVillage?: string
   /**
    * Current waitlist / booking status string (e.g. "WL/12", "RAC/3", "CNF").
    * Stored on TrainPassenger.currentStatus and rendered in the letter's W/L column.

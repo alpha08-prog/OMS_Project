@@ -73,9 +73,6 @@ async function loadTrainPassengers(trainRequestId: string): Promise<TrainEQPasse
       name: String(p.passengerName || '').trim(),
       gender: p.gender ? String(p.gender) : undefined,
       age: p.age !== null && p.age !== undefined ? Number(p.age) : undefined,
-      // "YYYY-MM-DD" → "DD/MM/YYYY". Plain string work, so no timezone can
-      // shift the day. Absent on older and mobile-app requests.
-      dob: p.dob ? String(p.dob).slice(0, 10).split('-').reverse().join('/') : undefined,
       // We store the W/L value in `currentStatus` since the schema has no
       // dedicated waitlist column — see TrainPassenger writes in the
       // train-request controller.
@@ -341,10 +338,6 @@ export async function previewTrainEQ(
                   i === 0 && contactNumber
                     ? `<br><span style="font-size:10px;color:#666;font-weight:normal;">Mob: ${contactNumber}</span>`
                     : ''
-                }${
-                  p.dob
-                    ? `<br><span style="font-size:10px;color:#666;font-weight:normal;">DOB: ${escapeHtml(p.dob)}</span>`
-                    : ''
                 }</td>
                 <td>${sexAgeOf(p)}</td>
                 <td>${i === 0 ? `<strong>${pnrNumber}</strong>` : ''}</td>
@@ -374,11 +367,14 @@ export async function previewTrainEQ(
     .lh-right .row { display: grid; grid-template-columns: 75px 1fr; }
     .lh-right .row .l { font-weight: normal; }
     .lh-right .row .v { white-space: pre-wrap; }
-    .meta { display: flex; justify-content: space-between; margin: 16px 0 18px 0; font-size: 11px; }
-    .to { margin: 8px 0 16px 0; font-size: 12px; line-height: 1.6; }
+    .meta { display: flex; justify-content: space-between; margin: 16px 0 9px 0; font-size: 11px; }
+    .to { margin: 8px 0 7px 0; font-size: 12px; line-height: 1.6; }
+    .salutation { font-size: 12px; margin: 0 0 6px; }
     .body { font-size: 12px; line-height: 1.9; }
+    .body p:first-child { margin-top: 0; }
+    .body p:last-child { margin-bottom: 0; }
     .body .blank { font-weight: bold; border-bottom: 1px solid #000; padding: 0 6px; }
-    table.passengers { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 12px; }
+    table.passengers { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
     table.passengers th, table.passengers td { border: 1px solid #888; padding: 6px 8px; text-align: left; }
     table.passengers th { background: #f1f1f1; }
     .signature { margin-top: 60px; text-align: right; }
@@ -413,7 +409,7 @@ export async function previewTrainEQ(
     South Western Railway, Hubli.
   </div>
 
-  <p style="font-size:12px;">Sir,</p>
+  <p class="salutation">Sir,</p>
 
   <div class="body">
     <p>Please arrange to release <span class="blank">${berthCount}</span> Berths from Emergency Quota

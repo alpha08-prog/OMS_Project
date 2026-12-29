@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { trainRequestApi, pdfApi } from "@/lib/api";
+import { CONSTITUENCY_OPTIONS } from "@/lib/constituencies";
 import { DashboardSidebar } from "@/components/layout/DashboardSidebar";
 import { AlertTriangle, Users, Download, Eye } from "lucide-react";
 import FloatingNotice from "@/components/common/FloatingNotice";
@@ -42,6 +43,8 @@ export default function TrainEQCreate() {
     primaryGender: "" as Gender,
     primaryAge: "",
     primaryDob: "",
+    constituency: "",
+    wardVillage: "",
     primaryWaitlist: "",
     additionalTravellers: "0",
     pnrNumber: "",
@@ -60,6 +63,8 @@ export default function TrainEQCreate() {
     primaryGender: Gender;
     primaryAge: string;
     primaryDob: string;
+    constituency: string;
+    wardVillage: string;
     primaryWaitlist: string;
     additionalTravellers: string;
     pnrNumber: string;
@@ -219,6 +224,17 @@ export default function TrainEQCreate() {
       setLoading(false);
       return;
     }
+    if (!formData.constituency) {
+      setError("Please select a constituency");
+      setLoading(false);
+      return;
+    }
+    const village = formData.wardVillage.trim();
+    if (!village) {
+      setError("Village is required");
+      setLoading(false);
+      return;
+    }
 
     const primaryAgeStr = formData.primaryAge.trim();
     if (primaryAgeStr) {
@@ -307,6 +323,8 @@ export default function TrainEQCreate() {
             gender: formData.primaryGender || undefined,
             age: primaryAgeStr ? Number(primaryAgeStr) : undefined,
             dob: formData.primaryDob,
+            constituency: formData.constituency,
+            wardVillage: village,
             currentStatus: formData.primaryWaitlist.trim() || undefined,
           },
         ],
@@ -543,12 +561,14 @@ export default function TrainEQCreate() {
                         </div>
 
                         <div className="grid grid-cols-12 gap-3">
-                          <div className="col-span-12 md:col-span-6">
-                            <Label>
+                          <div className="col-span-12 md:col-span-4">
+                            <Label htmlFor="train-eq-dob">
                               Date of Birth <span className="text-red-500">*</span>
                             </Label>
                             <Input
+                              id="train-eq-dob"
                               type="date"
+                              required
                               min="1900-01-01"
                               max={today}
                               value={formData.primaryDob}
@@ -556,11 +576,43 @@ export default function TrainEQCreate() {
                                 handleChange("primaryDob", e.target.value)
                               }
                             />
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Used for birthday reminders.
-                            </p>
+                          </div>
+                          <div className="col-span-12 md:col-span-4">
+                            <Label htmlFor="train-eq-constituency">
+                              Constituency <span className="text-red-500">*</span>
+                            </Label>
+                            <Select
+                              required
+                              value={formData.constituency}
+                              onValueChange={(value) => handleChange("constituency", value)}
+                            >
+                              <SelectTrigger id="train-eq-constituency">
+                                <SelectValue placeholder="Select constituency" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {CONSTITUENCY_OPTIONS.map((option) => (
+                                  <SelectItem key={option} value={option}>{option}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="col-span-12 md:col-span-4">
+                            <Label htmlFor="train-eq-village">
+                              Village <span className="text-red-500">*</span>
+                            </Label>
+                            <Input
+                              id="train-eq-village"
+                              required
+                              maxLength={255}
+                              placeholder="Enter village"
+                              value={formData.wardVillage}
+                              onChange={(e) => handleChange("wardVillage", e.target.value)}
+                            />
                           </div>
                         </div>
+                        <p className="text-xs text-muted-foreground">
+                          Date of birth, constituency, and village are used in the birthday list.
+                        </p>
 
                         <div className="grid grid-cols-12 gap-3">
                           <div className="col-span-12 md:col-span-6">

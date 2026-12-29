@@ -16,6 +16,14 @@ Production-ready REST API for the Office Management System (OMS).
 - A Zoho Catalyst project with the required tables provisioned in the Console
 - npm
 
+### Train EQ Data Store columns
+
+Before deploying the Train EQ birthday details, add `constituency` and
+`wardVillage` to the Catalyst `TrainPassenger` table in each environment.
+Use nullable Var Char columns of length 255 so existing passenger records
+remain readable. The primary passenger's date of birth uses the existing
+`dob` column.
+
 ## 🚀 Quick Start
 
 ### 1. Install Dependencies
